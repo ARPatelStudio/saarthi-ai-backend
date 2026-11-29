@@ -116,11 +116,13 @@ MAX_VISION_IMAGES = 3
 
 
 # ==============================================================================
-# 🧠🌍⚡ UNIVERSAL SELF-HEALING AUTO-UPDATING LLM ORCHESTRATOR (Mark 53.0)
+# 🧠🌍⚡ UNIVERSAL SELF-HEALING AUTO-UPDATING LLM ORCHESTRATOR (Mark 53.1 — 29 Nov 2026)
 # - Live `/models` auto-discovery for Text, Vision & STT (6h TTL + Failure Auto-Heal)
+# - Verified Nov 29, 2026 Seeds: OpenAI GPT-6, Claude 5.5/Fable 5.2, Grok 4.7,
+#   Mistral 4, DeepSeek Flash/V4-Pro, Groq GPT-OSS/Qwen3.8-27b, Gemini 3.8/3.6/3.5-lite
 # - Multi-Key Pendulum Cycling (`GROQ_API_KEYS`, `GEMINI_API_KEYS`, etc.)
 # - Zero-Resurrection Dead-Model Purge + 5-Min 503 Overload Quarantine + 402 Guard
-# - Dual-View Multi-Image Vision (Wide Scene + Focused E.D.I.T.H. Target Close-Up)
+# - 8-Provider Dual-View Multi-Image Vision (Wide Scene + Focused E.D.I.T.H. Close-Up)
 # ==============================================================================
 class UniversalLLMOrchestrator:
     AUTO_SYNC_TTL_SEC = 6 * 60 * 60       # 6 hours background refresh
@@ -130,7 +132,7 @@ class UniversalLLMOrchestrator:
     BROKEN_MODEL_TTL_SEC = 60 * 60        # 1 hour quarantine for inaccessible models
     OVERLOADED_503_TTL_SEC = 5 * 60       # 5 min quarantine for 503 overloaded models
 
-    # Retired / decommissioned models that must NEVER resurrect into live pools
+    # Retired / decommissioned models as of 29 Nov 2026 (must NEVER resurrect into live pools)
     DECOMMISSIONED_MODELS = {
         "meta-llama/llama-4-maverick-17b-128e-instruct",
         "meta-llama/llama-4-scout-17b-16e-instruct",
@@ -144,10 +146,19 @@ class UniversalLLMOrchestrator:
         "llama3-8b-8192",
         "mixtral-8x7b-32768",
         "deepseek-v4-flash",
+        "deepseek-chat",
+        "deepseek-reasoner",
         "gemini-1.5-flash",
         "gemini-1.5-pro",
         "gemini-1.0-pro",
         "gemini-pro-vision",
+        "claude-3-7-sonnet-latest",
+        "claude-3-5-sonnet-latest",
+        "claude-3-5-haiku-latest",
+        "claude-3-opus-latest",
+        "pixtral-large-latest",
+        "pixtral-large-2411",
+        "mistral-medium-latest",
     }
 
     NON_CHAT_KEYWORDS = (
@@ -219,8 +230,8 @@ class UniversalLLMOrchestrator:
             "discovery_url": "https://api.deepseek.com/models",
             "auth_type": "BEARER",
             "supports_tools": True,
-            "default_text": ["deepseek-chat", "deepseek-reasoner"],
-            "default_vision": [],
+            "default_text": ["deepseek-flash", "deepseek-v4-pro"],
+            "default_vision": ["deepseek-flash"],
             "default_stt": [],
         },
         {
@@ -233,14 +244,17 @@ class UniversalLLMOrchestrator:
             "supports_tools": True,
             "default_text": [
                 "openrouter/auto",
+                "google/gemini-3.6-flash",
                 "google/gemini-2.5-flash",
-                "deepseek/deepseek-chat-v3-0324:free",
-                "deepseek/deepseek-chat:free",
-                "openai/gpt-4o-mini",
+                "deepseek/deepseek-flash",
+                "anthropic/claude-sonnet-5-5",
+                "openai/gpt-6.2-sol",
             ],
             "default_vision": [
+                "google/gemini-3.6-flash",
                 "google/gemini-2.5-flash",
-                "openai/gpt-4o-mini",
+                "openai/gpt-6.2-sol",
+                "anthropic/claude-sonnet-5-5",
             ],
             "default_stt": [],
         },
@@ -252,8 +266,8 @@ class UniversalLLMOrchestrator:
             "discovery_url": "https://api.openai.com/v1/models",
             "auth_type": "BEARER",
             "supports_tools": True,
-            "default_text": ["gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini", "o4-mini"],
-            "default_vision": ["gpt-4.1", "gpt-4o", "gpt-4o-mini"],
+            "default_text": ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-astra", "o4-mini"],
+            "default_vision": ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-astra"],
             "default_stt": ["whisper-1"],
         },
         {
@@ -264,8 +278,19 @@ class UniversalLLMOrchestrator:
             "discovery_url": "https://api.anthropic.com/v1/models",
             "auth_type": "ANTHROPIC_HEADER",
             "supports_tools": False,
-            "default_text": ["claude-sonnet-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-sonnet-latest"],
-            "default_vision": [],
+            "default_text": [
+                "claude-sonnet-5-5",
+                "claude-haiku-5-5",
+                "claude-opus-5-5",
+                "claude-fable-5-2",
+                "claude-sonnet-4-20250514",
+            ],
+            "default_vision": [
+                "claude-sonnet-5-5",
+                "claude-haiku-5-5",
+                "claude-opus-5-5",
+                "claude-fable-5-2",
+            ],
             "default_stt": [],
         },
         {
@@ -276,8 +301,19 @@ class UniversalLLMOrchestrator:
             "discovery_url": "https://api.mistral.ai/v1/models",
             "auth_type": "BEARER",
             "supports_tools": True,
-            "default_text": ["mistral-large-latest", "mistral-small-latest", "codestral-latest"],
-            "default_vision": ["pixtral-large-latest"],
+            "default_text": [
+                "mistral-large-latest",
+                "mistral-small-latest",
+                "mistral-large-4",
+                "mistral-small-2603",
+                "codestral-latest",
+            ],
+            "default_vision": [
+                "mistral-large-latest",
+                "mistral-small-latest",
+                "mistral-large-4",
+                "mistral-small-2603",
+            ],
             "default_stt": [],
         },
         {
@@ -288,8 +324,8 @@ class UniversalLLMOrchestrator:
             "discovery_url": "https://api.x.ai/v1/models",
             "auth_type": "BEARER",
             "supports_tools": True,
-            "default_text": ["grok-3-latest", "grok-3-mini-latest", "grok-2-latest"],
-            "default_vision": ["grok-2-vision-latest"],
+            "default_text": ["grok-4.7", "grok-4.5"],
+            "default_vision": ["grok-4.7", "grok-4.5"],
             "default_stt": [],
         },
         {
@@ -589,11 +625,10 @@ class UniversalLLMOrchestrator:
 
     def get_healthy_models(self, category: str) -> List[str]:
         stored = self.models_catalog.get(category, [])
-        filtered = [m for m in stored if not self._is_model_dead(category, m) and not self._is_model_temp_broken(category, m)]
-        return filtered
+        return [m for m in stored if not self._is_model_dead(category, m) and not self._is_model_temp_broken(category, m)]
 
     # --------------------------------------------------------------------------
-    # 🔄 LIVE `/models` DISCOVERY, SCORING & SELF-HEALING AUTO-UPDATE
+    # 🔄 LIVE `/models` DISCOVERY, GEN-2026 SCORING & SELF-HEALING AUTO-UPDATE
     # --------------------------------------------------------------------------
     @staticmethod
     def _score_gemini_model(model_id: str) -> int:
@@ -627,13 +662,20 @@ class UniversalLLMOrchestrator:
         elif "gpt-oss" in low:
             score += 740
 
+        if "deepseek-flash" in low:
+            score += 920
+        elif "deepseek-v4-pro" in low:
+            score += 890
+
         m = re.search(r"(?:gpt|llama|claude|grok|qwen|mistral|command|deepseek|o)[-\s_v]*(\d+)(?:[.p-](\d+))?", low)
         if m:
             major = min(int(m.group(1)), 20)
             minor = min(int(m.group(2) or 0), 9)
             score += (major * 200) + (minor * 25)
 
-        if any(t in low for t in ("sonnet", "opus", "pro", "large")):
+        if any(t in low for t in ("sol", "terra", "astra", "luna")):
+            score += 85
+        if any(t in low for t in ("fable", "sonnet", "opus", "pro", "large")):
             score += 70
         if any(t in low for t in ("120b", "70b", "72b", "405b")):
             score += 60
@@ -664,14 +706,24 @@ class UniversalLLMOrchestrator:
 
         if any(t in low for t in ("vision", "-vl", "vl-", "llava", "pixtral", "muse-spark")):
             return True
+
         if provider_id == "GROQ":
-            if re.search(r"qwen3\.(?:[89]|\d{2})|qwen[4-9]", low):
-                return True
-            if "llama-5" in low or "llama-6" in low:
-                return True
-        if provider_id in ("OPENAI", "OPENROUTER"):
-            if any(t in low for t in ("gpt-4o", "gpt-4.1", "gpt-5", "gemini-2.5", "gemini-3")):
-                return True
+            return bool(re.search(r"qwen3\.(?:[89]|\d{2})|qwen[4-9]", low)) or "llama-5" in low or "llama-6" in low
+        if provider_id == "OPENAI":
+            return bool(re.search(r"gpt-[5-9]", low)) or any(t in low for t in ("gpt-4o", "gpt-4.1", "omni"))
+        if provider_id == "ANTHROPIC":
+            return bool(re.search(r"claude-(?:sonnet|opus|haiku|fable)-[4-9]", low))
+        if provider_id == "XAI_GROK":
+            return bool(re.search(r"grok-[4-9]", low))
+        if provider_id == "MISTRAL":
+            return bool(re.search(r"mistral-(?:large|small)-(?:[4-9]|26|latest)", low))
+        if provider_id == "DEEPSEEK":
+            return "deepseek-flash" in low or bool(re.search(r"deepseek-v[4-9]", low))
+        if provider_id == "OPENROUTER":
+            return (
+                bool(re.search(r"gpt-[5-9]|grok-[4-9]|claude-(?:sonnet|opus|haiku|fable)-[4-9]", low))
+                or any(t in low for t in ("gpt-4o", "gpt-4.1", "gemini-2.5", "gemini-3", "deepseek-flash"))
+            )
         return False
 
     def _fetch_provider_models_blocking(self, spec: Dict[str, Any], api_key: str) -> Tuple[int, str]:
@@ -760,7 +812,7 @@ class UniversalLLMOrchestrator:
                     vision_models.append(mid)
                 if low.endswith(":free"):
                     free_models.append(mid)
-                elif any(t in low for t in ("gemini", "claude", "gpt-", "deepseek")):
+                elif any(t in low for t in ("gemini", "claude", "gpt-", "deepseek", "grok")):
                     premium_models.append(mid)
             discovered_text = (
                 ["openrouter/auto"]
@@ -789,7 +841,7 @@ class UniversalLLMOrchestrator:
                     continue
                 if any(kw in low for kw in self.NON_CHAT_KEYWORDS):
                     continue
-                if provider_id == "OPENAI" and not any(low.startswith(p) for p in ("gpt-", "o1", "o3", "o4", "o5")):
+                if provider_id == "OPENAI" and not any(low.startswith(p) for p in ("gpt-", "o1", "o3", "o4", "o5", "o6")):
                     continue
                 candidates.append(mid)
                 raw_by_id[mid] = obj
@@ -875,7 +927,7 @@ class UniversalLLMOrchestrator:
                 summary["OLLAMA"] = {"text": ollama_count}
 
             self.last_global_sync = time.time()
-            logger.info(f"✅ [UNIVERSAL MODEL AUTO-UPDATER] Synced {len(summary)} active providers: {summary}")
+            logger.info(f"✅ [UNIVERSAL MODEL AUTO-UPDATER Mark 53.1] Synced {len(summary)} active providers: {summary}")
             return summary
 
     async def heal_broken_model(self, provider_id: str, category: str, model_id: str, api_key: str, code: int, err_text: str):
@@ -905,6 +957,25 @@ class UniversalLLMOrchestrator:
             return None
         extra_headers = {"HTTP-Referer": "https://arpatelstudio.com", "X-Title": "Saarthi AI"} if provider_id == "OPENROUTER" else None
         return AsyncOpenAI(api_key=api_key, base_url=spec["base_url"], default_headers=extra_headers)
+
+    @staticmethod
+    def _extract_gemini_text(body: str) -> str:
+        parsed = json.loads(body)
+        candidates = parsed.get("candidates") or []
+        if not candidates or not isinstance(candidates[0], dict):
+            return ""
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        if not parts or not isinstance(parts[0], dict):
+            return ""
+        return str(parts[0].get("text") or "").strip()
+
+    @staticmethod
+    def _extract_anthropic_text(body: str) -> str:
+        parsed = json.loads(body)
+        blocks = parsed.get("content") or []
+        if not blocks or not isinstance(blocks[0], dict):
+            return ""
+        return str(blocks[0].get("text") or "").strip()
 
     def _call_gemini_rest_blocking(
         self,
@@ -954,10 +1025,11 @@ class UniversalLLMOrchestrator:
         model_id: str,
         system_prompt: str,
         messages: List[dict],
+        image_data_urls: Optional[List[str]] = None,
         max_tokens: int = 700,
     ) -> Tuple[int, str]:
         url = "https://api.anthropic.com/v1/messages"
-        anth_msgs = []
+        anth_msgs: List[dict] = []
         for msg in messages:
             role = msg.get("role", "user")
             if role == "system":
@@ -965,6 +1037,31 @@ class UniversalLLMOrchestrator:
             text_val = msg.get("content", "")
             if isinstance(text_val, str) and text_val.strip():
                 anth_msgs.append({"role": "assistant" if role in ("assistant", "model") else "user", "content": text_val})
+
+        if image_data_urls:
+            last_text = "Analyze the live image carefully."
+            if anth_msgs and anth_msgs[-1]["role"] == "user" and isinstance(anth_msgs[-1]["content"], str):
+                last_text = anth_msgs.pop()["content"]
+            blocks: List[dict] = []
+            for data_url in image_data_urls[:MAX_VISION_IMAGES]:
+                if data_url.startswith(("http://", "https://")):
+                    blocks.append({
+                        "type": "image",
+                        "source": {"type": "url", "url": data_url},
+                    })
+                else:
+                    clean_b64 = re.sub(r"\s+", "", data_url.split("base64,", 1)[-1])
+                    if clean_b64:
+                        blocks.append({
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": "image/jpeg",
+                                "data": clean_b64,
+                            },
+                        })
+            blocks.append({"type": "text", "text": last_text})
+            anth_msgs.append({"role": "user", "content": blocks})
 
         payload = {
             "model": model_id,
@@ -1030,10 +1127,9 @@ class UniversalLLMOrchestrator:
                                 self._call_gemini_rest_blocking, key, model_name, system_prompt, messages, None, max_tokens, temperature
                             )
                             if 200 <= code < 300:
-                                parsed = json.loads(body)
-                                txt = parsed.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                                if txt.strip():
-                                    return txt.strip(), model_name, None, "GEMINI"
+                                txt = self._extract_gemini_text(body)
+                                if txt:
+                                    return txt, model_name, None, "GEMINI"
                                 break
                             if self.is_billing_error(code, body):
                                 self.mark_key_billing_dead("GEMINI", key, body)
@@ -1052,29 +1148,38 @@ class UniversalLLMOrchestrator:
                             break
                 continue
 
-            # 2. Anthropic Claude REST Path
+            # 2. Anthropic Claude 5.5 REST Path
             if provider_id == "ANTHROPIC":
-                for model_name in models[:3]:
-                    key = self.get_current_key("ANTHROPIC")
-                    if not key:
-                        break
-                    try:
-                        code, body = await asyncio.to_thread(
-                            self._call_anthropic_rest_blocking, key, model_name, system_prompt, messages, max_tokens
-                        )
-                        if 200 <= code < 300:
-                            parsed = json.loads(body)
-                            txt = parsed.get("content", [{}])[0].get("text", "")
-                            if txt.strip():
-                                return txt.strip(), model_name, None, "ANTHROPIC"
-                        elif self.is_billing_error(code, body):
-                            self.mark_key_billing_dead("ANTHROPIC", key, body)
-                        elif self.is_model_specific_failure(code, body):
-                            await self.heal_broken_model("ANTHROPIC", category, model_name, key, code, body)
-                        elif code in (503, 529):
-                            self.mark_model_overloaded_503(category, model_name)
-                    except Exception as e:
-                        logger.warning(f"Anthropic error ({model_name}): {e}")
+                for model_name in models[:4]:
+                    key_attempts = max(1, len(self.get_usable_keys("ANTHROPIC")))
+                    for _ in range(key_attempts):
+                        key = self.get_current_key("ANTHROPIC")
+                        if not key:
+                            break
+                        try:
+                            code, body = await asyncio.to_thread(
+                                self._call_anthropic_rest_blocking, key, model_name, system_prompt, messages, None, max_tokens
+                            )
+                            if 200 <= code < 300:
+                                txt = self._extract_anthropic_text(body)
+                                if txt:
+                                    return txt, model_name, None, "ANTHROPIC"
+                                break
+                            if self.is_billing_error(code, body):
+                                self.mark_key_billing_dead("ANTHROPIC", key, body)
+                                continue
+                            if self.is_model_specific_failure(code, body):
+                                await self.heal_broken_model("ANTHROPIC", category, model_name, key, code, body)
+                                break
+                            if self.is_quota_or_auth_error(code, body):
+                                self.mark_key_exhausted("ANTHROPIC", key, body)
+                                continue
+                            if code in (503, 529):
+                                self.mark_model_overloaded_503(category, model_name)
+                            break
+                        except Exception as e:
+                            logger.warning(f"Anthropic error ({model_name}): {e}")
+                            break
                 continue
 
             # 3. OpenAI-Compatible Async SDK Path (Groq, DeepSeek, OpenRouter, OpenAI, Mistral, xAI, Cerebras, Ollama...)
@@ -1121,7 +1226,7 @@ class UniversalLLMOrchestrator:
         return None, None, None, None
 
     # --------------------------------------------------------------------------
-    # 👁️🎯 UNIVERSAL DUAL-VIEW VISION COMPLETION (Groq qwen3.8-27b -> Gemini -> OpenAI -> OpenRouter)
+    # 👁️🎯 UNIVERSAL 8-PROVIDER DUAL-VIEW VISION COMPLETION (Mark 53.1)
     # --------------------------------------------------------------------------
     @staticmethod
     def _normalize_image_urls(image_urls: List[str]) -> List[str]:
@@ -1149,14 +1254,14 @@ class UniversalLLMOrchestrator:
     ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
         """
         Executes Dual-View Multi-Image Vision (Wide Scene + Focused E.D.I.T.H. Target Close-Up)
-        with automatic live model self-healing and multi-provider failover.
+        with live model self-healing across Groq -> Gemini -> OpenAI -> Anthropic -> DeepSeek -> xAI -> Mistral -> OpenRouter.
         Returns (reply_text, used_model, provider_id).
         """
         norm_urls = self._normalize_image_urls(image_data_urls)
         if not norm_urls:
             return None, None, None
 
-        vision_providers = ["GROQ", "GEMINI", "OPENAI", "OPENROUTER", "MISTRAL", "XAI_GROK"]
+        vision_providers = ["GROQ", "GEMINI", "OPENAI", "ANTHROPIC", "DEEPSEEK", "XAI_GROK", "MISTRAL", "OPENROUTER"]
         base_messages = [{"role": "system", "content": system_prompt}] + (history or [])
 
         for provider_id in vision_providers:
@@ -1182,10 +1287,9 @@ class UniversalLLMOrchestrator:
                                 key, model_name, system_prompt, gemini_msgs, norm_urls, max_tokens, temperature
                             )
                             if 200 <= code < 300:
-                                parsed = json.loads(body)
-                                txt = parsed.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-                                if txt.strip():
-                                    return txt.strip(), model_name, "GEMINI"
+                                txt = self._extract_gemini_text(body)
+                                if txt:
+                                    return txt, model_name, "GEMINI"
                                 break
                             if self.is_billing_error(code, body):
                                 self.mark_key_billing_dead("GEMINI", key, body)
@@ -1204,7 +1308,43 @@ class UniversalLLMOrchestrator:
                             break
                 continue
 
-            # 2. OpenAI-Compatible Multi-Image Vision (Groq `qwen/qwen3.8-27b`, OpenAI, OpenRouter, Mistral, xAI)
+            # 2. Anthropic Claude 5.5 Native Vision REST (Multi-Image Dual-View)
+            if provider_id == "ANTHROPIC":
+                anth_msgs = base_messages + [{"role": "user", "content": user_prompt}]
+                for model_name in models[:3]:
+                    key_attempts = max(1, len(self.get_usable_keys("ANTHROPIC")))
+                    for _ in range(key_attempts):
+                        key = self.get_current_key("ANTHROPIC")
+                        if not key:
+                            break
+                        try:
+                            code, body = await asyncio.to_thread(
+                                self._call_anthropic_rest_blocking,
+                                key, model_name, system_prompt, anth_msgs, norm_urls, max_tokens
+                            )
+                            if 200 <= code < 300:
+                                txt = self._extract_anthropic_text(body)
+                                if txt:
+                                    return txt, model_name, "ANTHROPIC"
+                                break
+                            if self.is_billing_error(code, body):
+                                self.mark_key_billing_dead("ANTHROPIC", key, body)
+                                continue
+                            if self.is_model_specific_failure(code, body):
+                                await self.heal_broken_model("ANTHROPIC", category, model_name, key, code, body)
+                                break
+                            if self.is_quota_or_auth_error(code, body):
+                                self.mark_key_exhausted("ANTHROPIC", key, body)
+                                continue
+                            if code in (503, 529):
+                                self.mark_model_overloaded_503(category, model_name)
+                            break
+                        except Exception as e:
+                            logger.warning(f"⚠️ [ANTHROPIC VISION] ({model_name}) error: {e}")
+                            break
+                continue
+
+            # 3. OpenAI-Compatible Multi-Image Vision (Groq qwen3.8-27b, OpenAI GPT-6, DeepSeek Flash, Grok 4.7, Mistral 4, OpenRouter)
             for model_name in models[:3]:
                 key_attempts = max(1, len(self.get_usable_keys(provider_id)))
                 urls_to_send = list(norm_urls)
@@ -1334,7 +1474,7 @@ class UniversalLLMOrchestrator:
             if self.get_usable_keys(spec["id"])
         }
         return {
-            "version": "Mark 53.0 Universal Auto-Updater",
+            "version": "Mark 53.1 Universal Auto-Updater (29 Nov 2026)",
             "last_global_sync_epoch": self.last_global_sync,
             "permanently_dead_models_count": len(self.permanently_dead_models),
             "active_providers": active_providers,
@@ -1395,7 +1535,7 @@ async def background_model_auto_sync_loop():
 # Modern FastAPI 2025–2026 Lifespan Handler (replaces deprecated @app.on_event)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    logger.info("🚀 Saarthi Omni-Brain Architecture (Mark 53.0 Universal Auto-Updater) booting up...")
+    logger.info("🚀 Saarthi Omni-Brain Architecture (Mark 53.1 Universal Auto-Updater • 29 Nov 2026) booting up...")
     rate_task = asyncio.create_task(cleanup_rate_limiter())
     sync_task = asyncio.create_task(background_model_auto_sync_loop())
     try:
@@ -1410,7 +1550,7 @@ async def lifespan(_app: FastAPI):
                 pass
 
 
-app = FastAPI(title="Saarthi AGI Core", version="53.0.0", lifespan=lifespan)
+app = FastAPI(title="Saarthi AGI Core", version="53.1.0", lifespan=lifespan)
 
 ALLOWED_ORIGINS_ENV = os.getenv("ALLOWED_ORIGINS", "*")
 if ALLOWED_ORIGINS_ENV.strip() == "*":
@@ -1535,7 +1675,7 @@ class WhatsAppIncomingReq(BaseModel):
 
 @app.get("/")
 async def root():
-    return {"status": "🟢 Saarthi Omni-Core Mark 53.0 (Universal Auto-Updating AGI) Online!"}
+    return {"status": "🟢 Saarthi Omni-Core Mark 53.1 (Universal Auto-Updating AGI • 29 Nov 2026) Online!"}
 
 
 @app.get("/health")
@@ -2388,7 +2528,7 @@ async def check_update():
     return {
         "latest_version_code": int(os.getenv("APP_VERSION_CODE", "3")),
         "version_name": os.getenv("APP_VERSION_NAME", "Jarvis Mark 3.1"),
-        "changelog": "Universal Auto-Updating LLM Core & E.D.I.T.H. Dual-View Vision",
+        "changelog": "Universal Auto-Updating LLM Core Mark 53.1 (29 Nov 2026) & E.D.I.T.H. Dual-View Vision",
         "download_url": os.getenv("APP_DOWNLOAD_URL", ""),
     }
 
