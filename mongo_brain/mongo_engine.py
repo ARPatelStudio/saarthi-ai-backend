@@ -16,7 +16,7 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 # ==============================================================================
-# 🧠💾 UNIVERSAL END-TO-END SELF-HEALING MONGO ENGINE (Mark 53.1 — 29 Nov 2026)
+# 🧠💾 UNIVERSAL END-TO-END SELF-HEALING MONGO ENGINE (Mark 53.2 — 29 Nov 2026)
 # Developed By: ARK PATEL STUDIO & AR PATEL STUDIO (Amit Patel — India)
 #
 # 🛡️ ZERO-DELETION UPGRADE:
@@ -26,7 +26,9 @@ logger = logging.getLogger(__name__)
 # 3. Auto-detects Atlas SRV/TLS vs Local/Docker MongoDB URIs + 3-attempt retry backoff.
 # 4. Fault-isolated compound indexes for Time-Matrix Reminders (SECOND -> YEAR + Repeat),
 #    Stale-Lock Recovery, Deep Memory, Permanent Memory, Location History & PC Status.
-# 5. Adds universal runtime helpers: `ensure_mongo_connected()`, `get_mongo_health()`,
+# 5. Treats MongoDB code 85 (IndexOptionsConflict / equivalent existing index) as quiet
+#    INFO for 100% warning-free Render startup logs.
+# 6. Adds universal runtime helpers: `ensure_mongo_connected()`, `get_mongo_health()`,
 #    `get_collection(name)`, and `close_mongo_engine()`.
 # ==============================================================================
 
@@ -80,10 +82,18 @@ def _should_enable_tls(mongo_uri: str) -> bool:
     )
 
 
+def _is_index_options_conflict(op_err: OperationFailure) -> bool:
+    """Returns True when MongoDB reports error code 85 (IndexOptionsConflict)."""
+    err_code = getattr(op_err, "code", None)
+    details = getattr(op_err, "details", None)
+    code_name = details.get("codeName") if isinstance(details, dict) else None
+    return err_code == 85 or code_name == "IndexOptionsConflict"
+
+
 def _ensure_index(collection, keys: List[Tuple[str, int]], name: str, unique: bool = False) -> bool:
     """
-    Creates an index safely without crashing database boot if an older conflicting index
-    or legacy duplicate documents already exist.
+    Creates an index safely without crashing database boot if an equivalent index
+    already exists under another name (code 85) or legacy duplicates exist.
     """
     if collection is None:
         return False
@@ -91,12 +101,20 @@ def _ensure_index(collection, keys: List[Tuple[str, int]], name: str, unique: bo
         collection.create_index(keys, name=name, unique=unique)
         return True
     except OperationFailure as op_err:
+        if _is_index_options_conflict(op_err):
+            logger.info(f"ℹ️ Mongo Index '{name}' already covered by existing equivalent index (code 85).")
+            return True
         if unique:
             # Legacy duplicate docs may block unique index -> degrade cleanly to non-unique index
             try:
                 collection.create_index(keys, name=f"{name}_nonuniq", unique=False)
                 logger.warning(f"⚠️ Mongo Index '{name}' created as non-unique due to existing duplicates.")
                 return True
+            except OperationFailure as inner_op:
+                if _is_index_options_conflict(inner_op):
+                    logger.info(f"ℹ️ Mongo Index '{name}' already covered by existing non-unique index (code 85).")
+                    return True
+                logger.warning(f"⚠️ Mongo Index fallback skipped for '{name}': {inner_op}")
             except Exception as inner_err:
                 logger.warning(f"⚠️ Mongo Index fallback skipped for '{name}': {inner_err}")
         else:
@@ -257,7 +275,7 @@ def init_mongo_engine(force_reconnect: bool = False):
                 _state["indexes_verified"] = idx_count > 0
 
                 logger.info(
-                    f"🟢 Mongo Brain (Mark 53.1): Connected to '{db_name}' "
+                    f"🟢 Mongo Brain (Mark 53.2): Connected to '{db_name}' "
                     f"(TLS={use_tls}, Attempt={attempt}/{max_retries}, IndexesVerified={idx_count})!"
                 )
                 return _current_tuple_locked()
