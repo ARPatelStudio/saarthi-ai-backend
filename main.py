@@ -108,6 +108,7 @@ SAARTHI_API_KEY = os.getenv("SAARTHI_API_KEY")
 
 RATE_LIMIT_WINDOW = 60
 RATE_LIMIT_MAX_REQUESTS = 40
+RATE_LIMIT_EXEMPT_PATHS = {"/", "/health"}
 _request_log = defaultdict(deque)
 
 LLM_CALL_TIMEOUT = 25
@@ -116,12 +117,12 @@ MAX_VISION_IMAGES = 3
 
 
 # ==============================================================================
-# 🧠🌍⚡ UNIVERSAL SELF-HEALING AUTO-UPDATING LLM ORCHESTRATOR (Mark 53.1 — 29 Nov 2026)
+# 🧠🌍⚡ UNIVERSAL SELF-HEALING AUTO-UPDATING LLM ORCHESTRATOR (Mark 53.2 — 29 Nov 2026)
 # - Live `/models` auto-discovery for Text, Vision & STT (6h TTL + Failure Auto-Heal)
 # - Verified Nov 29, 2026 Seeds: OpenAI GPT-6, Claude 5.5/Fable 5.2, Grok 4.7,
 #   Mistral 4, DeepSeek Flash/V4-Pro, Groq GPT-OSS/Qwen3.8-27b, Gemini 3.8/3.6/3.5-lite
 # - Multi-Key Pendulum Cycling (`GROQ_API_KEYS`, `GEMINI_API_KEYS`, etc.)
-# - Zero-Resurrection Dead-Model Purge + 5-Min 503 Overload Quarantine + 402 Guard
+# - Zero-Resurrection Dead-Model Purge + `:batch` Filter + 5-Min 503 Quarantine + 402 Guard
 # - 8-Provider Dual-View Multi-Image Vision (Wide Scene + Focused E.D.I.T.H. Close-Up)
 # ==============================================================================
 class UniversalLLMOrchestrator:
@@ -167,7 +168,7 @@ class UniversalLLMOrchestrator:
         "dall-e", "imagen", "veo", "flux", "stable-diffusion", "moderation",
         "guard", "rerank", "bge-", "aqa", "bison", "gecko", "text-bison",
         "davinci", "babbage", "curie", "ada", "realtime", "sora", "lyria",
-        "allam-2-7b"
+        "allam-2-7b", ":batch"
     )
 
     PROVIDER_SPECS: List[Dict[str, Any]] = [
@@ -927,7 +928,7 @@ class UniversalLLMOrchestrator:
                 summary["OLLAMA"] = {"text": ollama_count}
 
             self.last_global_sync = time.time()
-            logger.info(f"✅ [UNIVERSAL MODEL AUTO-UPDATER Mark 53.1] Synced {len(summary)} active providers: {summary}")
+            logger.info(f"✅ [UNIVERSAL MODEL AUTO-UPDATER Mark 53.2] Synced {len(summary)} active providers: {summary}")
             return summary
 
     async def heal_broken_model(self, provider_id: str, category: str, model_id: str, api_key: str, code: int, err_text: str):
@@ -1226,7 +1227,7 @@ class UniversalLLMOrchestrator:
         return None, None, None, None
 
     # --------------------------------------------------------------------------
-    # 👁️🎯 UNIVERSAL 8-PROVIDER DUAL-VIEW VISION COMPLETION (Mark 53.1)
+    # 👁️🎯 UNIVERSAL 8-PROVIDER DUAL-VIEW VISION COMPLETION (Mark 53.2)
     # --------------------------------------------------------------------------
     @staticmethod
     def _normalize_image_urls(image_urls: List[str]) -> List[str]:
@@ -1474,7 +1475,7 @@ class UniversalLLMOrchestrator:
             if self.get_usable_keys(spec["id"])
         }
         return {
-            "version": "Mark 53.1 Universal Auto-Updater (29 Nov 2026)",
+            "version": "Mark 53.2 Universal Auto-Updater (29 Nov 2026)",
             "last_global_sync_epoch": self.last_global_sync,
             "permanently_dead_models_count": len(self.permanently_dead_models),
             "active_providers": active_providers,
@@ -1535,7 +1536,7 @@ async def background_model_auto_sync_loop():
 # Modern FastAPI 2025–2026 Lifespan Handler (replaces deprecated @app.on_event)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    logger.info("🚀 Saarthi Omni-Brain Architecture (Mark 53.1 Universal Auto-Updater • 29 Nov 2026) booting up...")
+    logger.info("🚀 Saarthi Omni-Brain Architecture (Mark 53.2 Universal Auto-Updater • 29 Nov 2026) booting up...")
     rate_task = asyncio.create_task(cleanup_rate_limiter())
     sync_task = asyncio.create_task(background_model_auto_sync_loop())
     try:
@@ -1550,7 +1551,7 @@ async def lifespan(_app: FastAPI):
                 pass
 
 
-app = FastAPI(title="Saarthi AGI Core", version="53.1.0", lifespan=lifespan)
+app = FastAPI(title="Saarthi AGI Core", version="53.2.0", lifespan=lifespan)
 
 ALLOWED_ORIGINS_ENV = os.getenv("ALLOWED_ORIGINS", "*")
 if ALLOWED_ORIGINS_ENV.strip() == "*":
@@ -1571,7 +1572,12 @@ app.add_middleware(
 
 @app.middleware("http")
 async def rate_limiter(request: Request, call_next):
-    client_ip = request.client.host if request.client else "unknown"
+    # Exempt liveness/health probes so Render 5s health checks never trigger HTTP 429 restarts
+    if request.url.path in RATE_LIMIT_EXEMPT_PATHS:
+        return await call_next(request)
+
+    forwarded_for = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    client_ip = forwarded_for or (request.client.host if request.client else "unknown")
     now = time.time()
     dq = _request_log[client_ip]
     while dq and now - dq[0] > RATE_LIMIT_WINDOW:
@@ -1673,12 +1679,12 @@ class WhatsAppIncomingReq(BaseModel):
     message: str
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
-    return {"status": "🟢 Saarthi Omni-Core Mark 53.1 (Universal Auto-Updating AGI • 29 Nov 2026) Online!"}
+    return {"status": "🟢 Saarthi Omni-Core Mark 53.2 (Universal Auto-Updating AGI • 29 Nov 2026) Online!"}
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health_check():
     mongo_ok = False
     if mongo_client:
@@ -2528,7 +2534,7 @@ async def check_update():
     return {
         "latest_version_code": int(os.getenv("APP_VERSION_CODE", "3")),
         "version_name": os.getenv("APP_VERSION_NAME", "Jarvis Mark 3.1"),
-        "changelog": "Universal Auto-Updating LLM Core Mark 53.1 (29 Nov 2026) & E.D.I.T.H. Dual-View Vision",
+        "changelog": "Universal Auto-Updating LLM Core Mark 53.2 (29 Nov 2026) & E.D.I.T.H. Dual-View Vision",
         "download_url": os.getenv("APP_DOWNLOAD_URL", ""),
     }
 
