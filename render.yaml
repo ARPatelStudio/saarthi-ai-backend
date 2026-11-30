@@ -1,0 +1,118 @@
+# ==============================================================================
+# 🚀 SAARTHI OMNI-CORE (RENDER 1) — PRODUCTION RENDER BLUEPRINT (Mark 53.2 • 30 Nov 2026)
+# Developed By: ARK PATEL STUDIO & AR PATEL STUDIO (Amit Patel — India)
+#
+# DEPLOYMENT NOTES:
+#   1. Render Dashboard -> New + -> Blueprint -> Select `saarthi-ai-backend` repo.
+#   2. Fill in `sync: false` secrets securely when prompted (zero secrets in Git).
+#   3. Upload `firebase-credentials.json` under Render Service -> Environment ->
+#      Secret Files so Firebase Admin SDK & FCM Reminder Push activate on boot.
+#   4. Ensure `SAARTHI_API_KEY` matches Render 2's `SAARTHI_SERVER_KEY`.
+# ==============================================================================
+
+services:
+  - type: web
+    name: saarthi-ai-backend
+    runtime: python
+    branch: main
+    region: singapore
+    # Use `free` for testing; switch to `starter` for 24x7 Reminder Scheduler & Live WSS
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health
+
+    buildFilter:
+      ignoredPaths:
+        - README.md
+        - .gitignore
+        - .env.example
+        - docs/**
+
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+
+    # Single-worker lock prevents duplicate Reminder Scheduler threads & WSS split-brain.
+    # Proxy headers + 25s WS pings keep `/ws/live_chat` stable across mobile/NAT hops.
+    startCommand: >-
+      uvicorn main:app
+      --host 0.0.0.0
+      --port $PORT
+      --workers 1
+      --proxy-headers
+      --forwarded-allow-ips="*"
+      --ws-ping-interval 25
+      --ws-ping-timeout 25
+
+    envVars:
+      # --- 1. Core Python Runtime, Concurrency & CORS ---
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: ALLOWED_ORIGINS
+        value: "*"
+
+      # --- 2. Cloud Mesh, Database & Scheduler Defaults ---
+      - key: VECTOR_SERVER_URL
+        value: "https://saarthi-vector-brain.onrender.com"
+      - key: MONGO_DB_NAME
+        value: "saarthi_db"
+      - key: REMINDER_POLL_INTERVAL_SEC
+        value: "10"
+      - key: ALLOW_FREE_IMAGE_FALLBACK
+        value: "true"
+      - key: APP_VERSION_CODE
+        value: "3"
+      - key: APP_VERSION_NAME
+        value: "Jarvis Mark 3.1"
+
+      # --- 3. Master Auth, Databases, Push & n8n Signing (Prompted in Render) ---
+      - key: SAARTHI_API_KEY
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: NEON_DB_URL
+        sync: false
+      - key: FCM_TARGET_TOKEN
+        sync: false
+      - key: N8N_WEBHOOK_URL
+        sync: false
+      - key: IOT_WEBHOOK_SECRET
+        sync: false
+
+      # --- 4. Self-Healing Multi-Provider LLM Keys (Comma-Separated Pools Supported) ---
+      - key: GROQ_API_KEYS
+        sync: false
+      - key: GEMINI_API_KEYS
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+
+      # --- 5. Cloud Vault (Cloudinary), Creator Media, Weather & Mail Brains ---
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: HF_TOKEN
+        sync: false
+      - key: WEATHER_API_KEY
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+
+      # --- Optional Extended Brain Keys (Add in Render Dashboard whenever needed) ---
+      # ANTHROPIC_API_KEY, MISTRAL_API_KEY, XAI_API_KEY, CEREBRAS_API_KEY,
+      # COINGECKO_API_KEY, FINNHUB_API_KEY, ALPHAVANTAGE_API_KEY,
+      # GNEWS_API_KEY, NEWSAPI_KEY, TAVILY_API_KEY, BRAVE_SEARCH_API_KEY, SERPER_API_KEY,
+      # HOME_ASSISTANT_URL, HOME_ASSISTANT_TOKEN, IOT_WEBHOOK_URL, IOT_DEVICES_JSON,
+      # MACRODROID_WEBHOOK_BASE_URL, IFTTT_WEBHOOK_KEY,
+      # STUDIO_RENDER_API_URL, N8N_STUDIO_WEBHOOK_URL, N8N_KDP_WEBHOOK_URL,
+      # PUBLISHER_APPS_JSON, EXTRA_HEALTH_ENDPOINTS,
+      # DEVOPS_AUTO_ALERT_N8N=true, SENTINEL_AUTO_ALERT_N8N=true, PUBLISHER_AUTO_ALERT_N8N=true
