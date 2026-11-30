@@ -1,26 +1,43 @@
-fastapi==0.110.0
-uvicorn[standard]==0.29.0
-pydantic==2.6.4
-groq==0.5.0
-openai==1.14.2
-duckduckgo-search==5.3.0
-curl_cffi==0.11.3
-yfinance==0.2.54
-pymongo==4.6.3
-dnspython
-certifi==2024.2.2
-psycopg2-binary==2.9.9
-cloudinary==1.39.0
-firebase-admin==6.5.0
-requests==2.31.0
-httpx==0.27.0
-httpx[http2]==0.27.0
-python-dotenv==1.0.1
-pytz==2024.1
-python-dateutil==2.9.0.post0
-websockets>=12.0
-python-multipart>=0.0.9
-piper-tts
-gTTS
-appdirs==1.4.4
-html5lib==1.1
+# ==============================================================================
+# 🚀 SAARTHI OMNI-CORE BACKEND — UNIVERSAL REQUIREMENTS (Mark 53.2 • 30 Nov 2026)
+# Target Runtime: Python 3.12.8+ (Render Cloud Production)
+# Developed By: ARK PATEL STUDIO & AR PATEL STUDIO (Amit Patel — India)
+# ==============================================================================
+
+# --- Core ASGI Web Framework & Validation ---
+fastapi>=0.165.0,<1.0.0
+uvicorn[standard]>=0.55.0,<1.0.0
+pydantic>=2.14.4,<3.0.0
+websockets>=15.0,<18.0
+python-multipart>=0.0.20,<1.0.0
+
+# --- AI & Multi-Provider LLM SDKs ---
+groq>=1.7.0,<2.0.0
+openai>=3.58.0,<4.0.0
+
+# --- Networking, HTTP/2 & Updated 2026 TLS Root CA Bundle ---
+requests>=2.34.2,<3.0.0
+httpx[http2]>=0.28.1,<1.0.0
+certifi>=2026.7.22
+
+# --- Search, News & Live Market Brains ---
+# Note: `duckduckgo-search` is kept at 8.1.x for `from duckduckgo_search import DDGS` compatibility.
+duckduckgo-search>=8.1.1,<9.0.0
+yfinance>=1.8.0,<2.0.0
+curl-cffi>=0.17.0
+html5lib>=1.1,<2.0
+
+# --- Databases, Cloud Media Vault & Firebase FCM Push ---
+pymongo[srv]>=4.20.0,<5.0.0
+dnspython>=2.7.0,<3.0.0
+psycopg2-binary>=2.9.13,<3.0.0
+cloudinary>=1.46.3,<2.0.0
+firebase-admin>=7.8.0,<8.0.0
+
+# --- Voice Synthesis (TTS), Time-Matrix Scheduling, Env & DevOps Telemetry ---
+piper-tts>=1.8.0,<2.0.0
+gTTS>=2.5.4,<3.0.0
+python-dotenv>=1.2.4,<2.0.0
+pytz>=2026.6
+python-dateutil>=2.9.0.post0,<3.0.0
+psutil>=7.0.0,<8.0.0
