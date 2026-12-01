@@ -1,4 +1,5 @@
 import os
+import hmac
 import time
 import logging
 import json
@@ -70,15 +71,36 @@ except ImportError:
         parse_and_save_reminder = None
 
 # ==========================================
-# 🪵 LOGS SETUP
+# 🪵 LOGS SETUP (Zero-Leak Production Hygiene)
 # ==========================================
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
+# Silence verbose HTTP client loggers so outbound URLs/headers never clutter or leak in Render logs
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
+logging.getLogger("urllib3").setLevel(logging.WARNING)
 
 load_dotenv()
 
 START_TIME = time.time()
 latest_remote_command = None
+
+
+def _redact_secrets(text: str) -> str:
+    """Masks accidental query keys or Bearer tokens before writing any log message."""
+    cleaned = re.sub(r"([?&](?:key|api_key|token)=)[^&\s'\"]+", r"\1***", str(text or ""), flags=re.IGNORECASE)
+    cleaned = re.sub(r"(Bearer\s+)[A-Za-z0-9._\-]+", r"\1***", cleaned, flags=re.IGNORECASE)
+    return cleaned
+
+
+def _verify_saarthi_key(candidate: Optional[str]) -> bool:
+    if not SAARTHI_API_KEY:
+        return True
+    if not candidate:
+        return False
+    return hmac.compare_digest(candidate.strip(), SAARTHI_API_KEY.strip())
+
 
 # ==========================================
 # 🔥 FIREBASE ADMIN SETUP
@@ -91,7 +113,7 @@ try:
     else:
         logger.warning("⚠️ firebase-credentials.json not found!")
 except Exception as e:
-    logger.error(f"🔴 Firebase Admin Error: {e}")
+    logger.error(f"🔴 Firebase Admin Error: {_redact_secrets(str(e))}")
 
 cloudinary.config(
     cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
@@ -121,6 +143,7 @@ MAX_VISION_IMAGES = 3
 # - Live `/models` auto-discovery for Text, Vision & STT (6h TTL + Failure Auto-Heal)
 # - Verified Nov 29, 2026 Seeds: OpenAI GPT-6, Claude 5.5/Fable 5.2, Grok 4.7,
 #   Mistral 4, DeepSeek Flash/V4-Pro, Groq GPT-OSS/Qwen3.8-27b, Gemini 3.8/3.6/3.5-lite
+# - Official `x-goog-api-key` Header Auth for Gemini (zero URL key exposure)
 # - Multi-Key Pendulum Cycling (`GROQ_API_KEYS`, `GEMINI_API_KEYS`, etc.)
 # - Zero-Resurrection Dead-Model Purge + `:batch` Filter + 5-Min 503 Quarantine + 402 Guard
 # - 8-Provider Dual-View Multi-Image Vision (Wide Scene + Focused E.D.I.T.H. Close-Up)
@@ -203,7 +226,7 @@ class UniversalLLMOrchestrator:
             "env_keys": ("GEMINI_API_KEYS", "GEMINI_API_KEY", "GOOGLE_API_KEY"),
             "base_url": "https://generativelanguage.googleapis.com/v1beta/models",
             "discovery_url": "https://generativelanguage.googleapis.com/v1beta/models",
-            "auth_type": "GEMINI_QUERY",
+            "auth_type": "GEMINI_HEADER",
             "supports_tools": False,
             "default_text": [
                 "gemini-3.8-flash",
@@ -520,7 +543,7 @@ class UniversalLLMOrchestrator:
             ck = f"{provider}::{key}"
             self.billing_dead_keys.add(ck)
             self.key_cooldown_until.pop(ck, None)
-            logger.warning(f"💳🚫 [{provider} 402 SESSION-SKIP] Key (...{key[-4:]}) skipped for session: {detail[:120]}")
+            logger.warning(f"💳🚫 [{provider} 402 SESSION-SKIP] Key (...{key[-4:]}) skipped for session: {_redact_secrets(detail)[:120]}")
         self.cycle_key_pendulum(provider)
 
     def mark_key_exhausted(self, provider: str, key: str, err_text: str = ""):
@@ -731,8 +754,8 @@ class UniversalLLMOrchestrator:
         url = spec["discovery_url"]
         auth_type = spec["auth_type"]
         headers: Dict[str, str] = {}
-        if auth_type == "GEMINI_QUERY":
-            url = f"{url}?key={api_key}"
+        if auth_type in ("GEMINI_HEADER", "GEMINI_QUERY"):
+            headers = {"x-goog-api-key": api_key}
         elif auth_type == "ANTHROPIC_HEADER":
             headers = {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
         elif api_key:
@@ -753,7 +776,7 @@ class UniversalLLMOrchestrator:
         try:
             code, body = await asyncio.to_thread(self._fetch_provider_models_blocking, spec, api_key)
         except Exception as e:
-            logger.warning(f"⚠️ Live model sync network error for {provider_id}: {e}")
+            logger.warning(f"⚠️ Live model sync network error for {provider_id}: {_redact_secrets(str(e))}")
             return {}
 
         if code < 200 or code >= 300:
@@ -988,7 +1011,12 @@ class UniversalLLMOrchestrator:
         max_tokens: int = 700,
         temperature: float = 0.7,
     ) -> Tuple[int, str]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={api_key}"
+        # Official x-goog-api-key header auth (never exposes API key in URLs or tracebacks)
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
+        headers = {
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+        }
         contents = []
         for msg in messages:
             role = msg.get("role", "user")
@@ -1017,7 +1045,7 @@ class UniversalLLMOrchestrator:
         if system_prompt.strip():
             payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
-        resp = requests.post(url, json=payload, timeout=LLM_CALL_TIMEOUT)
+        resp = requests.post(url, headers=headers, json=payload, timeout=LLM_CALL_TIMEOUT)
         return resp.status_code, resp.text or ""
 
     def _call_anthropic_rest_blocking(
@@ -1145,7 +1173,7 @@ class UniversalLLMOrchestrator:
                                 self.mark_model_overloaded_503(category, model_name)
                             break
                         except Exception as e:
-                            logger.warning(f"Gemini Text error ({model_name}): {e}")
+                            logger.warning(f"Gemini Text error ({model_name}): {_redact_secrets(str(e))}")
                             break
                 continue
 
@@ -1179,7 +1207,7 @@ class UniversalLLMOrchestrator:
                                 self.mark_model_overloaded_503(category, model_name)
                             break
                         except Exception as e:
-                            logger.warning(f"Anthropic error ({model_name}): {e}")
+                            logger.warning(f"Anthropic error ({model_name}): {_redact_secrets(str(e))}")
                             break
                 continue
 
@@ -1209,7 +1237,7 @@ class UniversalLLMOrchestrator:
                         return resp.choices[0].message, model_name, async_client, provider_id
                     except Exception as exc:
                         code = self._extract_http_code(exc)
-                        err_text = str(exc)
+                        err_text = _redact_secrets(str(exc))
                         logger.warning(f"⚠️ [{provider_id} TEXT] Model '{model_name}' failed (HTTP {code}): {err_text[:140]}")
                         if provider_id != "OLLAMA" and self.is_billing_error(code, err_text):
                             self.mark_key_billing_dead(provider_id, key, err_text)
@@ -1305,7 +1333,7 @@ class UniversalLLMOrchestrator:
                                 self.mark_model_overloaded_503(category, model_name)
                             break
                         except Exception as e:
-                            logger.warning(f"⚠️ [GEMINI VISION] ({model_name}) error: {e}")
+                            logger.warning(f"⚠️ [GEMINI VISION] ({model_name}) error: {_redact_secrets(str(e))}")
                             break
                 continue
 
@@ -1341,7 +1369,7 @@ class UniversalLLMOrchestrator:
                                 self.mark_model_overloaded_503(category, model_name)
                             break
                         except Exception as e:
-                            logger.warning(f"⚠️ [ANTHROPIC VISION] ({model_name}) error: {e}")
+                            logger.warning(f"⚠️ [ANTHROPIC VISION] ({model_name}) error: {_redact_secrets(str(e))}")
                             break
                 continue
 
@@ -1378,7 +1406,7 @@ class UniversalLLMOrchestrator:
                         break
                     except Exception as exc:
                         code = self._extract_http_code(exc)
-                        err_text = str(exc)
+                        err_text = _redact_secrets(str(exc))
                         logger.warning(f"⚠️ [{provider_id} VISION] '{model_name}' failed (HTTP {code}): {err_text[:150]}")
                         # Single-image cap fallback -> retry once with the sharpest focused close-up crop
                         if len(urls_to_send) > 1 and self.is_single_image_only_error(code, err_text):
@@ -1449,7 +1477,7 @@ class UniversalLLMOrchestrator:
                         return (getattr(transcription, "text", "") or "").strip()
                     except Exception as exc:
                         code = self._extract_http_code(exc)
-                        err_text = str(exc)
+                        err_text = _redact_secrets(str(exc))
                         logger.warning(f"⚠️ [{provider_id} STT] '{model_name}' failed (HTTP {code}): {err_text[:120]}")
                         if self.is_billing_error(code, err_text):
                             self.mark_key_billing_dead(provider_id, key, err_text)
@@ -1503,7 +1531,7 @@ if reminders_col is not None and start_reminder_scheduler is not None:
         start_reminder_scheduler(reminders_col)
         logger.info("⏰ Render Background Reminder Scheduler Injected & Started!")
     except Exception as e:
-        logger.error(f"🔴 Failed to start reminder scheduler: {e}")
+        logger.error(f"🔴 Failed to start reminder scheduler: {_redact_secrets(str(e))}")
 
 
 async def cleanup_rate_limiter():
@@ -1523,14 +1551,14 @@ async def background_model_auto_sync_loop():
     try:
         await orchestrator.sync_all_models_live(force=True)
     except Exception as e:
-        logger.warning(f"Initial live model sync warning: {e}")
+        logger.warning(f"Initial live model sync warning: {_redact_secrets(str(e))}")
 
     while True:
         await asyncio.sleep(orchestrator.AUTO_SYNC_TTL_SEC)
         try:
             await orchestrator.sync_all_models_live(force=True)
         except Exception as e:
-            logger.warning(f"Scheduled live model sync warning: {e}")
+            logger.warning(f"Scheduled live model sync warning: {_redact_secrets(str(e))}")
 
 
 # Modern FastAPI 2025–2026 Lifespan Handler (replaces deprecated @app.on_event)
@@ -1589,7 +1617,7 @@ async def rate_limiter(request: Request, call_next):
 
 
 async def verify_api_key(x_api_key: str = Header(default=None)):
-    if SAARTHI_API_KEY and x_api_key != SAARTHI_API_KEY:
+    if not _verify_saarthi_key(x_api_key):
         raise HTTPException(status_code=401, detail="Invalid API key")
     return True
 
@@ -1832,7 +1860,7 @@ def execute_finance_db_action(action: str, amount: float = 0.0):
     except ImportError:
         return "psycopg2 missing."
     except Exception as e:
-        return f"Neon DB error: {str(e)}"
+        return f"Neon DB error: {_redact_secrets(str(e))}"
     finally:
         if conn is not None:
             try:
@@ -2057,7 +2085,7 @@ async def generate_jarvis_response(
             "history": history[-12:],
         }
     except Exception as e:
-        logger.error(f"🔴 generate_jarvis_response error: {e}")
+        logger.error(f"🔴 generate_jarvis_response error: {_redact_secrets(str(e))}")
         return {
             "type": "ai_response",
             "reply": "Glitch aaya boss.",
@@ -2103,9 +2131,9 @@ async def save_vision_memory(image_b64: str, user_text: str, response_data: dict
                     timeout=10,
                 )
             except Exception as ve_err:
-                logger.error(f"🔴 Vector Brain Error: {ve_err}")
+                logger.error(f"🔴 Vector Brain Error: {_redact_secrets(str(ve_err))}")
     except Exception as e:
-        logger.error(f"Save Vision Error: {e}")
+        logger.error(f"Save Vision Error: {_redact_secrets(str(e))}")
 
 
 @app.post("/api/deep_memory/save", dependencies=[Depends(verify_api_key)])
@@ -2320,7 +2348,7 @@ async def process_voice_buffer(
         if response_data.get("action") == "SAVE_VISION" and image_b64:
             await save_vision_memory(image_b64, user_text, response_data)
     except Exception as e:
-        logger.error(f"🔴 STT / Live Pipeline Error: {e}")
+        logger.error(f"🔴 STT / Live Pipeline Error: {_redact_secrets(str(e))}")
     return session_history
 
 
@@ -2359,10 +2387,10 @@ async def live_chat_endpoint(websocket: WebSocket):
                 continue
 
             if msg_type == "init":
-                token = payload.get("token", "")
-                if SAARTHI_API_KEY and token == SAARTHI_API_KEY:
+                token = str(payload.get("token") or "")
+                if _verify_saarthi_key(token):
                     authenticated = True
-                elif SAARTHI_API_KEY:
+                else:
                     await websocket.close(code=1008)
                     return
                 if payload.get("speaker"):
@@ -2646,7 +2674,7 @@ async def track_location(req: LocationTrackRequest):
 @app.post("/api/remote_command")
 async def handle_remote_command(payload: RemoteCommandPayload, x_api_key: str = Header(None)):
     global latest_remote_command
-    if SAARTHI_API_KEY and x_api_key != SAARTHI_API_KEY:
+    if not _verify_saarthi_key(x_api_key):
         raise HTTPException(status_code=401, detail="Unauthorized Boss")
     latest_remote_command = {"command": payload.command, "type": payload.type, "sender": payload.sender}
     alert_msg = {"type": "ai_response", "reply": payload.command, "action": payload.type, "action_data1": "", "action_data2": ""}
@@ -2673,7 +2701,7 @@ async def handle_remote_command(payload: RemoteCommandPayload, x_api_key: str = 
 @app.get("/api/get_remote_command")
 async def fetch_remote_command(x_api_key: str = Header(None)):
     global latest_remote_command
-    if SAARTHI_API_KEY and x_api_key != SAARTHI_API_KEY:
+    if not _verify_saarthi_key(x_api_key):
         raise HTTPException(status_code=401, detail="Unauthorized")
     if latest_remote_command:
         cmd = latest_remote_command
@@ -2684,7 +2712,7 @@ async def fetch_remote_command(x_api_key: str = Header(None)):
 
 @app.post("/api/whatsapp_reply")
 async def whatsapp_auto_reply(req: WhatsAppIncomingReq, x_api_key: str = Header(None)):
-    if SAARTHI_API_KEY and x_api_key != SAARTHI_API_KEY:
+    if not _verify_saarthi_key(x_api_key):
         raise HTTPException(status_code=401, detail="Unauthorized")
     try:
         msg = req.message.strip().lower()
@@ -2710,7 +2738,7 @@ async def whatsapp_auto_reply(req: WhatsAppIncomingReq, x_api_key: str = Header(
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    logger.error(f"💀 Unhandled Exception: {exc}")
+    logger.error(f"💀 Unhandled Exception: {_redact_secrets(str(exc))}")
     return JSONResponse(status_code=500, content={"error": "Internal server error boss."})
 
 
